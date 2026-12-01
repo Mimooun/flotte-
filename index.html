@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestion de flotte</title>
+<meta name="theme-color" content="#1b1f22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exploitation d'un dépôt poids lourds, net, opérationnel, sans fioritures
+   IDEA: le tableau d'exploitation du dépôt, marquage au sol jaune sur asphalte
+   PICTURE: l'application elle-même : alertes, flotte, places numérotées comme au sol
+   COLOUR and TYPE: asphalte #1b1f22, jaune signalisation #ffc400, blanc ; Barlow Condensed + Barlow
+   LAYOUT: bandeau asphalte + ligne pointillée, onglets, contenu 1240px, tableaux empilés sous 600px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#111416);--card:light-dark(#fff,#1a1f22);--ink:light-dark(#16191b,#eceeef);--mute:light-dark(#596168,#9aa3a9);--line:light-dark(#e0ded6,#2a3135);--asph:#1b1f22;--y:#ffc400;--ok:light-dark(#1d7a42,#5ccf8a);--warn:light-dark(#9a4f00,#ffab4a);--bad:light-dark(#c4271d,#ff7a6d);--okb:light-dark(#e3f3e9,#16301f);--warnb:light-dark(#fff0d6,#36270f);--badb:light-dark(#fde5e2,#3b1714);--sub:light-dark(#f8f7f3,#20262a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.tabs a,.btn,.place b{font-family:"Barlow Condensed",Barlow,sans-serif}
+.top{background:var(--asph);color:#fff;padding:14px max(4vw,16px) 0}
+.in{max-width:1240px;margin:auto}
+.brand{display:flex;align-items:center;gap:12px}
+.brand b{display:block;font:700 26px/1 "Barlow Condensed",sans-serif}
+.brand small{color:#aab2b8;font-size:14px}
+.brand svg{flex:none}
+#sync{margin-left:auto;font-size:13px;color:#aab2b8;text-align:right}
+.road{height:6px;background:repeating-linear-gradient(90deg,var(--y) 0 34px,transparent 34px 56px);margin-top:14px}
+.tabs{background:var(--asph);position:sticky;top:0;z-index:5}
+.tabs .in{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:0 max(4vw,16px)}
+.tabs a{flex:none;color:#c3c9cd;text-decoration:none;font-size:19px;font-weight:600;padding:11px 12px 9px;border-bottom:4px solid transparent}
+.tabs a.on{color:#fff;border-color:var(--y)}
+.tabs a:focus-visible{outline:2px solid var(--y);outline-offset:-2px}
+.tabs .n{display:inline-block;background:var(--y);color:#111;border-radius:9px;font-size:13px;padding:0 6px;margin-left:4px;vertical-align:2px}
+main{max-width:1240px;margin:auto;padding:22px max(4vw,16px) 90px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;justify-content:space-between;margin:0 0 18px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:25px;line-height:1.1;margin:0 0 12px}
+.lead{color:var(--mute);margin:4px 0 0}
+.btn{font-size:18px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.pri{background:var(--y);border-color:var(--y);color:#111}
+.btn.danger{color:var(--bad);border-color:currentColor;background:transparent}
+.btn.sm{min-height:36px;font-size:16px;padding:4px 12px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.kpi .num{font-size:clamp(30px,6vw,52px);overflow-wrap:anywhere;font-weight:700;line-height:1}
+.kpi span{display:block;color:var(--mute);font-size:15px;margin-top:4px}
+.kpi.hl{background:var(--asph);color:#fff;border-color:var(--asph)}.kpi.hl span{color:#c3c9cd}.kpi.hl .num{color:var(--y)}
+.al{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.al:first-of-type{border-top:0}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px;background:var(--mute)}
+.dot.l3{background:var(--bad)}.dot.l2{background:var(--warn)}.dot.l1{background:var(--y)}
+.chip{display:inline-block;font-size:14px;font-weight:600;padding:2px 9px;border-radius:20px;white-space:nowrap;background:var(--sub);color:var(--mute)}
+.chip.ok{background:var(--okb);color:var(--ok)}.chip.warn{background:var(--warnb);color:var(--warn)}.chip.bad{background:var(--badb);color:var(--bad)}.chip.go{background:var(--asph);color:var(--y)}
+.empty{color:var(--mute);padding:14px 0}
+input,select,textarea{font:16px Barlow,system-ui,sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.search{max-width:320px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:14px;padding:8px 10px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--sub)}
+td.r,th.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tw{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+.scroll{overflow-x:auto}
+td b.im{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px;letter-spacing:.02em}
+.small{font-size:14px;color:var(--mute)}
+.bad-t{color:var(--bad);font-weight:600}.warn-t{color:var(--warn);font-weight:600}
+.ov{position:fixed;inset:0;background:rgba(10,12,14,.55);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+.ov[hidden]{display:none}
+.sheet{background:var(--card);border-radius:14px;width:min(640px,100%);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fld{display:block}.fld>span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.wide{grid-column:1/-1}
+.err{color:var(--bad);margin:0;min-height:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.def{display:grid;grid-template-columns:minmax(0,1fr) 130px auto 44px;gap:6px;align-items:center;margin-bottom:6px}
+.def label{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}
+.def input[type=checkbox],.dl input{width:22px;min-height:22px;height:22px}
+.dl{list-style:none;padding:0;margin:8px 0 0}
+.dl li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px dashed var(--line)}
+.dl li.done span{text-decoration:line-through;color:var(--mute)}
+.ctc h3{font-size:24px;margin:0}
+.lot{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;background:var(--asph);padding:14px;border-radius:12px}
+.place{min-height:104px;border:2px solid #ffffff55;border-top:4px solid var(--y);border-radius:4px;padding:8px;color:#fff;background:#262b2f;cursor:pointer;text-align:left;font:inherit;display:flex;flex-direction:column;gap:2px}
+.place b{font-size:15px;color:var(--y)}
+.place .im{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.place small{color:#b7bec3;font-size:13px}
+.place.free{border-style:dashed;background:transparent}.place.free .im{color:#7d868c;font-size:17px}
+.place.out{background:#2d2a1d}
+.week th,.week td{text-align:center;white-space:nowrap}.week td:first-child,.week th:first-child{text-align:left}
+.week td.bad{background:var(--badb);color:var(--bad);font-weight:600}.week td.warn{background:var(--warnb);color:var(--warn);font-weight:600}
+.legend{font-size:14px;color:var(--mute);margin-top:10px}
+.banner{background:var(--warnb);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--asph);color:#fff;padding:10px 18px;border-radius:10px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--ink);font:600 16px Barlow,system-ui,sans-serif;padding:8px 14px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--asph);color:var(--y)}
+[hidden]{display:none!important}#out{margin-left:auto}
+@media(max-width:600px){#sync{display:none}.fgrid{grid-template-columns:1fr}.def{grid-template-columns:1fr 1fr}.def input[type=text]{grid-column:1/-1}.search{max-width:none;width:100%}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack td.r{text-align:start}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="in"><div class="brand">
+<svg width="46" height="34" viewBox="0 0 46 34" aria-hidden="true"><rect x="1" y="4" width="27" height="20" rx="2" fill="#ffc400"/><path d="M29 10h8l6 7v7H29z" fill="#fff"/><path d="M32 12h4l4 5h-8z" fill="#1b1f22"/><circle cx="9" cy="27" r="4.5" fill="#1b1f22" stroke="#fff" stroke-width="2"/><circle cx="36" cy="27" r="4.5" fill="#1b1f22" stroke="#fff" stroke-width="2"/></svg>
+<div><b id="coName">Ma flotte</b><small>Gestion de flotte poids lourds</small></div><span id="sync">Connexion…</span><button id="out" class="btn sm" hidden style="background:transparent;color:#fff;border-color:#ffffff55;margin-left:8px">Quitter</button></div></div><div class="road"></div></header>
+<nav class="tabs" aria-label="Sections"><div class="in" id="tabs"></div></nav>
+<main id="main"><p class="empty">Chargement de l'application…</p></main>
+<div id="modal" class="ov" hidden><div class="sheet" role="dialog" aria-modal="true" id="mbody"></div></div>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLS=['camions','chauffeurs','affectations','controles','heures','conges','carburant','entretien','decisions'];
+const S={};COLS.forEach(c=>S[c]=[]);
+let CFG={societe:'',places:20,seuilSup:35,maxHebdo:48,alerte:30,vidKm:60000,vidMois:12,alerteKm:3000};
+const me={id:null,admin:false,role:null,ch:null,nom:'',email:''};
+let sb=null,PROF=[],VU=null,got=new Set(),view=location.hash.slice(1)||'accueil',Q='',wk=null,cgF='En attente',sF={c:'',p:''},defs=[];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parse=s=>{const[y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const addMonths=(s,n)=>{const d=parse(s);d.setMonth(d.getMonth()+n);return ymd(d)};
+const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const fd=s=>s?parse(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const fdt=s=>s?new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const hm=m=>{m=Math.round(m||0);return Math.floor(m/60)+'h'+pad(m%60)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const nowL=()=>{const d=new Date();return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const monday=s=>{const d=parse(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
+wk=monday(today());
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+
+/* ---------- lookups ---------- */
+const ch=id=>S.chauffeurs.find(x=>x.id===id),cam=id=>S.camions.find(x=>x.id===id);
+const chN=id=>{const c=ch(id);return c?`${c.prenom||''} ${c.nom||''}`.trim():'(supprimé)'};
+const camN=id=>cam(id)?.immat||'(supprimé)';
+const openS=camId=>S.affectations.find(a=>a.camion===camId&&!a.retour);
+const openSD=chId=>S.affectations.find(a=>a.chauffeur===chId&&!a.retour);
+const lastCT=id=>S.controles.filter(c=>c.camion===id).sort((a,b)=>String(b.date).localeCompare(a.date))[0];
+const openDefs=id=>S.controles.filter(c=>c.camion===id).flatMap(c=>(c.defauts||[]).filter(d=>!d.ok).map(d=>({...d,ct:c.id})));
+const etat=c=>openS(c.id)?'En mission':(c.statut||'Disponible');
+const etatChip=c=>{const e=etat(c);return `<span class="chip ${e==='En mission'?'go':e==='Disponible'?'ok':e==='Atelier'?'warn':'bad'}">${esc(e)}</span>`};
+const dueChip=(s,L)=>{if(!s)return '<span class="chip">—</span>';const d=dd(today(),s);return `<span class="chip ${d<0?'bad':d<=Math.min(7,L)?'bad':d<=L?'warn':'ok'}">${d<0?'Expiré ':''}${esc(fd(s))}</span>`};
+const L=()=>+CFG.alerte||30;
+async function notify(c,statut,com){const p=ch(c.chauffeur);if(CFG.mail===false)return;if(!p||!p.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))return toast(`Décision enregistrée · pas d’e-mail renseigné pour ${chN(c.chauffeur)}`);
+  const ok=statut==='Approuvé',n=ouvres(c.du,c.au),tl=String(c.type||'congé');
+  const body=`Bonjour ${p.prenom||''},\n\nVotre demande (${tl}) du ${fd(c.du)} au ${fd(c.au)}, soit ${n} jour${n>1?'s':''} ouvré${n>1?'s':''}, a été ${ok?'APPROUVÉE':'REFUSÉE'}.${com?`\n\nCommentaire : ${com}`:''}\n\nVous retrouvez toutes vos demandes dans votre espace chauffeur : ${location.origin}\n\n${CFG.societe||''}`.trim();
+  const href=`mailto:${encodeURIComponent(p.email.trim())}?subject=${encodeURIComponent(`Congé ${ok?'approuvé':'refusé'} : ${fd(c.du)} → ${fd(c.au)}`)}&body=${encodeURIComponent(body)}`;
+  modal(`<h2>Prévenir ${esc(p.prenom||chN(c.chauffeur))} ?</h2><p>La réponse est enregistrée et visible dans son espace. Vous pouvez aussi lui envoyer un e-mail : votre messagerie s’ouvre avec le message déjà rédigé, il ne reste qu’à appuyer sur Envoyer.</p><div class="acts"><span class="sp"></span><button class="btn" data-close>Non merci</button><a class="btn pri" href="${esc(href)}" data-close style="text-decoration:none">Envoyer l’e-mail</a></div>`)}
+async function decide(c,statut,com=''){const id=await save('decisions',{id:c.id,statut,commentaire:com,at:new Date().toISOString(),demo:c.demo||0});if(!id)return false;toast(statut==='Approuvé'?'Congé approuvé':statut==='Refusé'?'Congé refusé':'Statut mis à jour');if(statut!=='En attente')notify(c,statut,com);return true}
+function refuseForm(c){modal(`<h2>Refuser la demande</h2><p>${esc(chN(c.chauffeur))} · ${esc(c.type)} · ${esc(fd(c.du))} → ${esc(fd(c.au))}</p><form id="rfz" class="fgrid"><label class="fld wide" for="rz"><span>Motif du refus (facultatif, envoyé au chauffeur)</span><textarea id="rz" placeholder="Ex. : trop de chauffeurs absents cette semaine-là"></textarea></label><div class="acts wide"><span class="sp"></span><button type="button" class="btn" data-close>Annuler</button><button class="btn danger">Refuser</button></div></form>`);
+  $('#rfz').addEventListener('submit',async e=>{e.preventDefault();const com=$('#rz').value.trim();close();await decide(c,'Refusé',com)})}
+const mins=h=>{if(!h.debut||!h.fin)return 0;const[a,b]=h.debut.split(':').map(Number),[c,e]=h.fin.split(':').map(Number);let m=c*60+e-(a*60+b);if(m<0)m+=1440;return Math.max(0,m-(+h.pause||0))};
+const absentsOn=d=>S.conges.filter(c=>st(c)==='Approuvé'&&c.du<=d&&c.au>=d);
+const ouvres=(a,b)=>{let n=0;for(let d=a;d<=b;d=addDays(d,1)){const w=parse(d).getDay();if(w&&w!==6)n++}return n};
+const activeCh=()=>S.chauffeurs.filter(c=>c.actif!=='Inactif');
+const st=c=>S.decisions.find(d=>d.id===c.id)?.statut||'En attente';
+const myCh=()=>me.ch?ch(me.ch):null;
+const linkOf=chId=>PROF.find(p=>p.chauffeur===chId&&p.role==='chauffeur');
+const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const num=(n,d=0)=>(+n||0).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const conso=id=>{const f=S.carburant.filter(x=>x.camion===id&&x.km!==''&&x.km!=null).sort((a,b)=>a.km-b.km);if(f.length<2)return null;const dist=f[f.length-1].km-f[0].km;if(dist<=0)return null;return f.slice(1).reduce((s,x)=>s+(+x.litres||0),0)/dist*100};
+const lastEnt=(id,type)=>S.entretien.filter(e=>e.camion===id&&(!type||e.type===type)).sort((a,b)=>String(b.date).localeCompare(a.date))[0];
+const nextDue=id=>{const by={};S.entretien.filter(e=>e.camion===id&&(e.prochainKm||e.prochaineDate)).sort((a,b)=>String(a.date).localeCompare(b.date)).forEach(e=>by[e.type]=e);return Object.values(by)};
+
+/* ---------- forms ---------- */
+const TT={camions:'camion',chauffeurs:'chauffeur',affectations:'sortie',controles:'contrôle technique',heures:'saisie d’heures',conges:'demande de congé',carburant:'plein de carburant',entretien:'intervention d’entretien'};
+const ETYPES=['Vidange','Révision','Freins','Pneumatiques','Filtres','Embrayage','Carrosserie','Réparation','Autre'];
+const F={
+camions:[['immat','Immatriculation','text',1],['type','Type',['Tracteur','Porteur','Semi-remorque','Remorque','Autre']],['marque','Marque'],['modele','Modèle'],['annee','Année','number'],['km','Kilométrage','number'],['place','Place de parking (ex. P3)'],['statut','État',['Disponible','Atelier','Immobilisé']],['assurance','Fin d’assurance','date'],['tachy','Prochain contrôle chronotachygraphe','date'],['notes','Notes','textarea']],
+chauffeurs:[['prenom','Prénom','text',1],['nom','Nom','text',1],['tel','Téléphone','tel'],['email','E-mail (pour les notifications)','email'],['permis','Catégories de permis (C, CE…)'],['permisExp','Validité du permis','date'],['carteExp','Validité carte conducteur','date'],['fcoExp','Validité FCO','date'],['medExp','Prochaine visite médicale','date'],['embauche','Date d’embauche','date'],['actif','Statut',['Actif','Inactif']],['notes','Notes','textarea']],
+affectations:[['camion','Camion','camion',1],['chauffeur','Chauffeur','chauffeur',1],['depart','Départ','datetime-local',1],['kmDepart','Km au départ','number'],['destination','Destination / mission'],['retour','Retour (vide = toujours en route)','datetime-local'],['kmRetour','Km au retour','number'],['notes','Notes','textarea']],
+controles:[['camion','Camion','camion',1],['date','Date du contrôle','date',1],['nature','Nature',['Contrôle périodique','Contre-visite']],['centre','Centre de contrôle'],['resultat','Résultat',['Favorable','Défavorable (contre-visite)','Défavorable critique']],['echeance','Prochaine échéance (proposée, à vérifier sur le PV)','date',1],['defauts','Défauts constatés','defauts'],['notes','Notes','textarea']],
+heures:[['chauffeur','Chauffeur','chauffeur',1],['date','Date','date',1],['debut','Prise de service','time',1],['fin','Fin de service','time',1],['pause','Pauses (minutes)','number'],['conduite','Dont conduite (heures, ex. 7.5)','number'],['notes','Notes','text']],
+conges:[['chauffeur','Chauffeur','chauffeur',1],['type','Type',['Congés payés','RTT','Maladie','Sans solde','Évènement familial','Autre']],['du','Du','date',1],['au','Au (inclus)','date',1],['statut','Statut',['En attente','Approuvé','Refusé']],['motif','Motif / commentaire','textarea']],
+carburant:[['camion','Camion','camion',1],['chauffeur','Chauffeur','chauffeur'],['date','Date','date',1],['km','Kilométrage au compteur','number',1],['litres','Gazole (litres)','number',1],['montant','Montant TTC (€)','number'],['adblue','AdBlue (litres)','number'],['station','Station / carte'],['notes','Notes','textarea']],
+entretien:[['camion','Camion','camion',1],['type','Type d’intervention',ETYPES],['date','Date','date',1],['km','Kilométrage','number'],['garage','Garage / atelier'],['cout','Coût TTC (€)','number'],['prochainKm','Prochaine au kilométrage','number'],['prochaineDate','Prochaine au plus tard le','date'],['description','Travaux effectués','textarea']]};
+
+let VID='';
+function field([k,l,t='text',req],v){
+  const id='f_'+k,lab=`<span>${esc(l)}${req?' *':''}</span>`;
+  if(t==='defauts')return `<div class="fld wide">${lab}<div id="defs"></div><button type="button" class="btn sm" data-adddef>+ Ajouter un défaut</button></div>`;
+  let i;
+  if(Array.isArray(t))i=`<select id="${id}" name="${k}">${t.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else if(t==='camion'||t==='chauffeur'){const ls=t==='camion'?S.camions.map(c=>[c.id,c.immat+(c.modele?' · '+c.modele:'')+(openS(c.id)&&openS(c.id).id!==VID?' (en route)':'')]):S.chauffeurs.filter(c=>c.actif!=='Inactif'||c.id===v).map(c=>[c.id,`${c.prenom} ${c.nom}`]);i=`<select id="${id}" name="${k}"><option value="">— Choisir —</option>${ls.map(([a,n])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(n)}</option>`).join('')}</select>`}
+  else if(t==='textarea')i=`<textarea id="${id}" name="${k}">${esc(v)}</textarea>`;
+  else i=`<input id="${id}" name="${k}" type="${t}" value="${esc(v)}"${t==='number'?' step="any" inputmode="decimal"':''}>`;
+  return `<label class="fld${t==='textarea'?' wide':''}" for="${id}">${lab}${i}</label>`;
+}
+function renderDefs(){const el=$('#defs');if(!el)return;el.innerHTML=defs.length?defs.map((d,i)=>`<div class="def"><input type="text" data-di="${i}" data-dk="t" value="${esc(d.t)}" placeholder="Ex. : feu stop droit hors service" aria-label="Défaut"><select data-di="${i}" data-dk="g" aria-label="Gravité">${['Mineure','Majeure','Critique'].map(g=>`<option${g===d.g?' selected':''}>${g}</option>`).join('')}</select><label><input type="checkbox" data-di="${i}" data-dk="ok"${d.ok?' checked':''}> Corrigé</label><button type="button" class="btn sm" data-rmdef="${i}" aria-label="Retirer">✕</button></div>`).join(''):'<p class="small">Aucun défaut.</p>'}
+function modal(h){$('#mbody').innerHTML=h;$('#modal').hidden=false;setTimeout(()=>$('#mbody').querySelector('input,select,textarea,button')?.focus(),30)}
+function close(){$('#modal').hidden=true;$('#mbody').innerHTML=''}
+
+function openForm(col,item,pre={},hide=[]){
+  const v={...pre,...(item||{})};if(col==='conges'&&item)v.statut=st(item);
+  const FS=F[col].filter(f=>!hide.includes(f[0]));VID=item?.id||'';
+  modal(`<h2>${item?'Modifier':hide.length?'Nouvelle':'Ajouter'} : ${TT[col]}</h2><form id="frm" class="fgrid" novalidate>${FS.map(f=>field(f,v[f[0]])).join('')}<p class="err wide" id="ferr"></p><div class="acts wide">${item&&me.admin?'<button type="button" class="btn danger" id="del">Supprimer</button>':''}<span class="sp"></span><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Enregistrer</button></div></form>`);
+  const fm=$('#frm');
+  if(col==='controles'){defs=(v.defauts||[]).map(d=>({...d}));renderDefs();let touched=!!item;
+    fm.echeance.addEventListener('input',()=>touched=true);
+    const sug=()=>{if(touched||!fm.date.value)return;const r=fm.resultat.value;let e;if(r!=='Favorable')e=addMonths(fm.date.value,2);else if(fm.nature.value==='Contre-visite'){const p=S.controles.filter(c=>c.camion===fm.camion.value&&c.nature!=='Contre-visite'&&c.date<=fm.date.value).sort((a,b)=>b.date.localeCompare(a.date))[0];e=addMonths(p?p.date:fm.date.value,12)}else e=addMonths(fm.date.value,12);fm.echeance.value=e};
+    ['date','resultat','nature','camion'].forEach(k=>fm[k].addEventListener('change',sug));sug()}
+  if(col==='entretien'){let touched=!!(item&&(item.prochainKm||item.prochaineDate));['prochainKm','prochaineDate'].forEach(k=>fm[k].addEventListener('input',()=>touched=true));
+    const sug=()=>{if(touched)return;if(fm.type.value==='Vidange'){if(fm.km.value)fm.prochainKm.value=Math.round(+fm.km.value+(+CFG.vidKm||60000));if(fm.date.value)fm.prochaineDate.value=addMonths(fm.date.value,+CFG.vidMois||12)}else{fm.prochainKm.value='';fm.prochaineDate.value=''}};
+    ['type','km','date'].forEach(k=>fm[k].addEventListener('input',sug));fm.camion.addEventListener('change',()=>{const c=cam(fm.camion.value);if(c&&!fm.km.value&&c.km){fm.km.value=c.km;sug()}});sug()}
+  if(col==='carburant')fm.camion.addEventListener('change',()=>{const c=cam(fm.camion.value);if(c&&c.km)fm.km.placeholder='Dernier relevé : '+c.km});
+  if(col==='affectations')fm.camion.addEventListener('change',()=>{const c=cam(fm.camion.value);if(c&&!fm.kmDepart.value&&c.km)fm.kmDepart.value=c.km});
+  $('#del')?.addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.c){remove(col,item.id);if(col==='conges')remove('decisions',item.id);close()}else{b.dataset.c=1;b.textContent='Confirmer la suppression'}});
+  fm.addEventListener('submit',async e=>{e.preventDefault();const o={...v};let miss=[];
+    for(const[k,l,t,req]of FS){if(t==='defauts'){o.defauts=defs.filter(d=>d.t&&d.t.trim()).map(d=>({t:d.t.trim(),g:d.g||'Mineure',ok:!!d.ok}));continue}
+      let x=fm.elements[k].value.trim();if(t==='number'&&x!=='')x=Number(x.replace(',','.'));o[k]=x;if(req&&x==='')miss.push(l)}
+    const err=t=>{$('#ferr').textContent=t};
+    if(miss.length)return err('Champs obligatoires : '+miss.join(', '));
+    if(col==='conges'&&o.au<o.du)return err('La date de fin est avant la date de début.');
+    if(col==='affectations'){if(o.retour&&o.retour<o.depart)return err('Le retour est avant le départ.');
+      if(!o.retour){const a=openS(o.camion),b=openSD(o.chauffeur);if(a&&a.id!==o.id)return err(`${camN(o.camion)} est déjà en route avec ${chN(a.chauffeur)}. Enregistrez d’abord son retour.`);if(b&&b.id!==o.id)return err(`${chN(o.chauffeur)} est déjà en route avec ${camN(b.camion)}.`)}
+      if(o.kmRetour!==''&&o.kmDepart!==''&&o.kmRetour<o.kmDepart)return err('Km au retour inférieur au km de départ.')}
+    if(col==='carburant'&&+o.litres<=0)return err('Indiquez le nombre de litres.');
+    let dec=null;if(col==='conges'){dec=o.statut;delete o.statut}if(!item&&me.id)o.par=me.id;if(!item&&!me.admin)o.parChauffeur=1;
+    const id=await save(col,o);
+    if(id){close();toast(hide.length&&col==='conges'?'Demande envoyée à votre responsable':hide.length&&col==='affectations'?(o.retour?'Sortie enregistrée':'Bonne route !'):'Enregistré');
+      if(col==='conges'&&me.admin&&dec&&dec!==(item?st(item):'En attente'))decide({...o,id},dec);
+      const k=col==='affectations'?o.kmRetour:['carburant','entretien'].includes(col)?o.km:'';
+      if(me.admin&&k!==''&&k!=null){const c=cam(o.camion);if(c&&!(+c.km>=k))save('camions',{...c,km:k})}}});
+}
+function retourForm(id){const a=S.affectations.find(x=>x.id===id);if(!a)return;
+  modal(`<h2>Retour de ${esc(camN(a.camion))}</h2><p class="small">${esc(chN(a.chauffeur))} · parti le ${esc(fdt(a.depart))}</p><form id="rf" class="fgrid"><label class="fld" for="r1"><span>Date et heure de retour *</span><input id="r1" type="datetime-local" value="${nowL()}"></label><label class="fld" for="r2"><span>Km au retour</span><input id="r2" type="number" inputmode="numeric" value="${esc(a.kmDepart)}"></label><p class="err wide" id="ferr"></p><div class="acts wide"><span class="sp"></span><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Valider le retour</button></div></form>`);
+  $('#rf').addEventListener('submit',async e=>{e.preventDefault();const r=$('#r1').value,k=$('#r2').value;if(!r||r<a.depart)return $('#ferr').textContent='Date de retour invalide.';const km=k===''?'':Number(k);if(km!==''&&a.kmDepart!==''&&km<a.kmDepart)return $('#ferr').textContent='Km inférieur au départ.';
+    if(await save('affectations',{...a,retour:r,kmRetour:km})){close();toast('Retour enregistré');const c=cam(a.camion);if(me.admin&&c&&km!==''&&!(+c.km>=km))save('camions',{...c,km})}});
+}
+
+/* ---------- store ---------- */
+const apply=(col,id,data)=>{if(!S[col]&&col!=='config'&&col!=='vu')return;if(col==='config'){if(id==='app')CFG={...CFG,...data};return}if(col==='vu'){if(id===me.id)VU=data;return}const i=S[col].findIndex(x=>x.id===id),n={...data,id};i<0?S[col].push(n):S[col][i]=n};
+const drop=(col,id)=>{if(S[col])S[col]=S[col].filter(x=>x.id!==id)};
+const errMsg=e=>{const m=String(e?.message||e||'');return /row-level security|permission|42501/i.test(m)?'Vous n’avez pas le droit de faire cette modification.':/fetch|network|Failed/i.test(m)?'Pas de connexion internet. Réessayez.':'Échec de l’enregistrement, réessayez.'};
+async function save(col,o){o={...o};const id=o.id||uid();delete o.id;o.maj=new Date().toISOString();
+  const exists=col==='config'||col==='vu'?null:S[col]?.some(x=>x.id===id);
+  try{let r;
+    if(exists===null)r=await sb.from('docs').upsert({col,id,data:o,maj:o.maj});
+    else if(exists)r=await sb.from('docs').update({data:o,maj:o.maj}).eq('col',col).eq('id',id);
+    else r=await sb.from('docs').insert({col,id,data:o,maj:o.maj});
+    if(r.error)throw r.error;apply(col,id,o);later();return id}
+  catch(e){console.warn(e);const m=errMsg(e),f=$('#ferr');f?f.textContent=m:toast(m);return false}}
+async function remove(col,id){try{const r=await sb.from('docs').delete().eq('col',col).eq('id',id);if(r.error)throw r.error;drop(col,id);later();toast('Supprimé')}catch(e){toast(errMsg(e))}}
+async function saveCfg(c){const n={...CFG,...c};if(await save('config',{...n,id:'app'})){CFG=n;toast('Réglages enregistrés');render()}}
+let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;if($('#modal').hidden)render();else render.pending=true})};
+new MutationObserver(()=>{if($('#modal').hidden&&render.pending){render.pending=false;render()}}).observe($('#modal'),{attributes:true});
+
+/* ---------- alerts ---------- */
+function alerts(){const A=[],t=today(),l=L();
+  const due=(s,lab,who,go)=>{if(!s)return;const d=dd(t,s);if(d<=l)A.push({lvl:d<=7?3:2,t:`${who} : ${lab} ${d<0?`expiré depuis ${-d} j`:d===0?'expire aujourd’hui':`dans ${d} j (${fd(s)})`}`,go})};
+  S.camions.forEach(c=>{const ct=lastCT(c.id);
+    if(!ct)A.push({lvl:1,t:`${c.immat} : aucun contrôle technique enregistré`,go:'controles'});
+    else{if(ct.resultat==='Défavorable critique'&&!S.controles.some(x=>x.camion===c.id&&x.date>ct.date))A.push({lvl:3,t:`${c.immat} : défaillance critique au dernier CT, contre-visite à passer`,go:'controles'});due(ct.echeance,ct.resultat==='Favorable'?'contrôle technique':'contre-visite',c.immat,'controles')}
+    const od=openDefs(c.id);if(od.length)A.push({lvl:od.some(x=>x.g==='Critique')?3:2,t:`${c.immat} : ${od.length} défaut${od.length>1?'s':''} de CT non corrigé${od.length>1?'s':''}`,go:'controles'});
+    nextDue(c.id).forEach(e=>{const lab=e.type==='Vidange'?'vidange':e.type.toLowerCase();let done=false;
+      if(e.prochainKm&&c.km!==''&&c.km!=null){const r=e.prochainKm-c.km;if(r<=(+CFG.alerteKm||3000)){A.push({lvl:r<=0?3:2,t:`${c.immat} : ${lab} ${r<=0?`dépassée de ${num(-r)} km`:`dans ${num(r)} km`}`,go:'entretien'});done=true}}
+      if(!done)due(e.prochaineDate,lab,c.immat,'entretien')});
+    due(c.assurance,'assurance',c.immat,'camions');due(c.tachy,'contrôle chronotachygraphe',c.immat,'camions')});
+  activeCh().forEach(p=>{const n=`${p.prenom} ${p.nom}`;due(p.permisExp,'permis',n,'chauffeurs');due(p.carteExp,'carte conducteur',n,'chauffeurs');due(p.fcoExp,'FCO',n,'chauffeurs');due(p.medExp,'visite médicale',n,'chauffeurs')});
+  const pend=S.conges.filter(x=>st(x)==='En attente').length;
+  const pa=PROF.filter(x=>x.role==='attente').length;if(pa)A.push({lvl:2,t:`${pa} compte${pa>1?'s':''} en attente de validation`,go:'comptes'});
+  const w=monday(t),we=addDays(w,6);activeCh().forEach(p=>{const m=S.heures.filter(h=>h.chauffeur===p.id&&h.date>=w&&h.date<=we).reduce((s,h)=>s+mins(h),0);if(m>(+CFG.maxHebdo||48)*60)A.push({lvl:3,t:`${p.prenom} ${p.nom} : ${hm(m)} cette semaine (plafond ${CFG.maxHebdo} h)`,go:'heures'})});
+  return A.sort((a,b)=>b.lvl-a.lvl)}
+
+/* ---------- views ---------- */
+const TABS_D=[['moi','Mon espace']];
+const roleLab={responsable:'Responsable',chauffeur:'Chauffeur',attente:'En attente',bloque:'Accès retiré'};
+const TABS=[['accueil','Accueil'],['camions','Camions'],['chauffeurs','Chauffeurs'],['sorties','Sorties'],['controles','Contrôles techniques'],['entretien','Entretien'],['carburant','Carburant'],['heures','Heures'],['conges','Congés'],['parking','Parking'],['comptes','Comptes'],['reglages','Réglages']];
+const head=(t,lead,btns='')=>`<div class="hd"><div><h1>${t}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div><div class="row">${btns}</div></div>`;
+const nb=(col,lab)=>`<button class="btn pri" data-new="${col}">+ ${lab}</button>`;
+const srch=ph=>`<input class="search" type="search" id="q" placeholder="${ph}" value="${esc(Q)}" aria-label="Rechercher">`;
+const match=(...xs)=>!Q||xs.join(' ').toLowerCase().includes(Q.toLowerCase());
+const V={};
+
+V.accueil=()=>{const A=alerts(),t=today(),out=S.affectations.filter(a=>!a.retour).sort((a,b)=>a.depart.localeCompare(b.depart)),abs=absentsOn(t),
+  dispo=S.camions.filter(c=>etat(c)==='Disponible').length,atel=S.camions.filter(c=>['Atelier','Immobilisé'].includes(etat(c))).length;
+  return head(CFG.societe?esc(CFG.societe):'Tableau de bord',new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<button class="btn pri" data-new="affectations">+ Sortie camion</button><button class="btn" data-new="heures">Saisir des heures</button><button class="btn" data-new="conges">Demande de congé</button>`)+
+  `<div class="kpis"><button class="kpi hl" data-go="sorties"><div class="num">${out.length}</div><span>camions sur la route</span></button><button class="kpi" data-go="parking"><div class="num">${dispo}</div><span>disponibles au dépôt</span></button><button class="kpi" data-go="camions"><div class="num">${atel}</div><span>à l’atelier / immobilisés</span></button><button class="kpi" data-go="chauffeurs"><div class="num">${activeCh().length-abs.length}</div><span>chauffeurs présents sur ${activeCh().length}</span></button><button class="kpi" data-go="accueil"><div class="num" style="color:${A.some(a=>a.lvl===3)?'var(--bad)':'inherit'}">${A.length}</div><span>points à traiter</span></button></div>
+  ${(()=>{const pd=S.conges.filter(c=>st(c)==='En attente').sort((a,b)=>String(a.du).localeCompare(b.du));return pd.length?`<section class="card" style="margin-top:16px;border:2px solid var(--y)"><h2>Demandes de congé à valider (${pd.length})</h2>${pd.map(c=>{const ov=S.conges.filter(x=>x.id!==c.id&&st(x)==='Approuvé'&&x.du<=c.au&&x.au>=c.du);return `<div class="al" style="cursor:default;flex-wrap:wrap"><i class="dot l1"></i><div style="flex:1 1 220px"><b>${esc(chN(c.chauffeur))}</b> · ${esc(c.type)}<br>${esc(fd(c.du))} → ${esc(fd(c.au))} <span class="small">(${ouvres(c.du,c.au)} j ouvrés)</span>${c.motif?`<br><span class="small">« ${esc(c.motif)} »</span>`:''}${ov.length?`<br><span class="warn-t">Déjà absent${ov.length>1?'s':''} : ${esc(ov.map(x=>chN(x.chauffeur)).join(', '))}</span>`:''}</div><div class="row"><button class="btn sm pri" data-cg="${esc(c.id)}|Approuvé">Approuver</button><button class="btn sm danger" data-cg="${esc(c.id)}|Refusé">Refuser</button></div></div>`}).join('')}</section>`:''})()}
+  <div class="grid2"><section class="card"><h2>À traiter</h2>${A.length?A.map(a=>`<div class="al" data-go="${a.go}" role="link" tabindex="0"><i class="dot l${a.lvl}"></i><div>${esc(a.t)}</div></div>`).join(''):'<p class="empty">Rien à signaler : contrôles, documents et heures sont à jour.</p>'}</section>
+  <div style="display:grid;gap:16px;align-content:start"><section class="card"><h2>Sur la route maintenant</h2>${out.length?out.map(a=>`<div class="al" data-retour="${esc(a.id)}" role="button" tabindex="0"><i class="dot l1"></i><div><b>${esc(camN(a.camion))}</b> · ${esc(chN(a.chauffeur))}${a.parChauffeur?' <span class="chip">déclaré par le chauffeur</span>':''}<br><span class="small">depuis ${esc(fdt(a.depart))}${a.destination?' · '+esc(a.destination):''} · toucher pour le retour</span></div></div>`).join(''):'<p class="empty">Tous les camions sont au dépôt.</p>'}</section>
+  <section class="card"><h2>Absents aujourd’hui</h2>${abs.length?abs.map(c=>`<div class="al" data-go="conges"><i class="dot"></i><div><b>${esc(chN(c.chauffeur))}</b> · ${esc(c.type)}<br><span class="small">jusqu’au ${esc(fd(c.au))}</span></div></div>`).join(''):'<p class="empty">Personne n’est absent.</p>'}</section></div></div>`};
+
+const L_camions=()=>{const r=S.camions.filter(c=>match(c.immat,c.marque,c.modele,c.type,c.place)).sort((a,b)=>String(a.immat).localeCompare(b.immat));
+  return r.length?`<div class="tw"><table class="stack"><thead><tr><th>Immat.</th><th>Véhicule</th><th>État</th><th>Chauffeur actuel</th><th>Place</th><th>Prochain CT</th><th class="r">Km</th></tr></thead><tbody>${r.map(c=>{const s=openS(c.id),ct=lastCT(c.id),od=openDefs(c.id).length;return `<tr class="click" data-edit="camions:${esc(c.id)}"><td><b class="im">${esc(c.immat)}</b></td><td>${esc([c.type,c.marque,c.modele,c.annee].filter(Boolean).join(' · '))}</td><td>${etatChip(c)}</td><td>${s?esc(chN(s.chauffeur)):'—'}</td><td>${esc(c.place||'—')}</td><td>${ct?dueChip(ct.echeance,L()):'<span class="chip warn">Aucun</span>'}${od?` <span class="chip bad">${od} défaut${od>1?'s':''}</span>`:''}</td><td class="r">${c.km!==''&&c.km!=null?esc(Number(c.km).toLocaleString('fr-FR')):'—'}</td></tr>`}).join('')}</tbody></table></div>`:`<p class="empty">${S.camions.length?'Aucun résultat.':'Aucun camion. Ajoutez votre premier véhicule.'}</p>`};
+V.camions=()=>head('Camions',`${S.camions.length} véhicule${S.camions.length>1?'s':''} · touchez une ligne pour modifier`,srch('Immat., marque, place…')+nb('camions','Camion'))+`<div id="list">${L_camions()}</div>`;
+
+const L_chauffeurs=()=>{const w=monday(today()),we=addDays(w,6),r=S.chauffeurs.filter(c=>match(c.prenom,c.nom,c.tel,c.permis)).sort((a,b)=>(a.actif==='Inactif')-(b.actif==='Inactif')||String(a.nom).localeCompare(b.nom));
+  return r.length?`<div class="tw"><table class="stack"><thead><tr><th>Chauffeur</th><th>Téléphone</th><th>Camion actuel</th><th>Permis</th><th>Carte conducteur</th><th>FCO</th><th>Visite médicale</th><th class="r">Heures semaine</th><th>Compte</th></tr></thead><tbody>${r.map(p=>{const s=openSD(p.id),ab=absentsOn(today()).find(x=>x.chauffeur===p.id),m=S.heures.filter(h=>h.chauffeur===p.id&&h.date>=w&&h.date<=we).reduce((t,h)=>t+mins(h),0);return `<tr class="click" data-edit="chauffeurs:${esc(p.id)}"><td><b>${esc(p.prenom)} ${esc(p.nom)}</b>${p.actif==='Inactif'?' <span class="chip">Inactif</span>':''}${ab?` <span class="chip warn">${esc(ab.type)}</span>`:''}<br><span class="small">${esc(p.permis||'')}</span></td><td>${esc(p.tel||'—')}</td><td>${s?`<span class="chip go">${esc(camN(s.camion))}</span>`:'—'}</td><td>${dueChip(p.permisExp,L())}</td><td>${dueChip(p.carteExp,L())}</td><td>${dueChip(p.fcoExp,L())}</td><td>${dueChip(p.medExp,L())}</td><td class="r">${hm(m)}</td><td>${linkOf(p.id)?`<span class="chip ok">Compte actif</span>`:'<span class="small">Pas de compte</span>'}</td></tr>`}).join('')}</tbody></table></div>`:`<p class="empty">${S.chauffeurs.length?'Aucun résultat.':'Aucun chauffeur. Ajoutez votre équipe.'}</p>`};
+V.chauffeurs=()=>head('Chauffeurs',`${activeCh().length} actif${activeCh().length>1?'s':''} · alertes ${L()} jours avant expiration`,srch('Nom, téléphone…')+nb('chauffeurs','Chauffeur'))+`<div id="list">${L_chauffeurs()}</div>`;
+
+const L_sorties=()=>{const r=S.affectations.filter(a=>(!sF.c||a.camion===sF.c)&&(!sF.p||a.chauffeur===sF.p)&&match(camN(a.camion),chN(a.chauffeur),a.destination)).sort((a,b)=>String(b.depart).localeCompare(a.depart));
+  return r.length?`<div class="tw"><table class="stack"><thead><tr><th>Camion</th><th>Chauffeur</th><th>Départ</th><th>Retour</th><th>Mission</th><th class="r">Km parcourus</th><th></th></tr></thead><tbody>${r.map(a=>`<tr class="click" data-edit="affectations:${esc(a.id)}"><td><b class="im">${esc(camN(a.camion))}</b></td><td>${esc(chN(a.chauffeur))}</td><td>${esc(fdt(a.depart))}</td><td>${a.retour?esc(fdt(a.retour)):'<span class="chip go">En route</span>'}</td><td>${esc(a.destination||'—')}</td><td class="r">${a.kmRetour!==''&&a.kmRetour!=null&&a.kmDepart!==''&&a.kmDepart!=null?esc((a.kmRetour-a.kmDepart).toLocaleString('fr-FR'))+' km':'—'}</td><td>${a.retour?'':`<button class="btn sm pri" data-retour="${esc(a.id)}">Retour</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune sortie enregistrée pour ce filtre.</p>'};
+V.sorties=()=>head('Sorties des camions','Qui a pris quel camion, quand, et combien de kilomètres',nb('affectations','Nouvelle sortie'))+
+  `<div class="row" style="margin-bottom:12px"><select id="fc" style="max-width:220px" aria-label="Filtrer par camion"><option value="">Tous les camions</option>${S.camions.map(c=>`<option value="${esc(c.id)}"${c.id===sF.c?' selected':''}>${esc(c.immat)}</option>`).join('')}</select><select id="fp" style="max-width:240px" aria-label="Filtrer par chauffeur"><option value="">Tous les chauffeurs</option>${S.chauffeurs.map(c=>`<option value="${esc(c.id)}"${c.id===sF.p?' selected':''}>${esc(c.prenom+' '+c.nom)}</option>`).join('')}</select>${srch('Destination…')}</div><div id="list">${L_sorties()}</div>`;
+
+V.controles=()=>{const cs=[...S.camions].sort((a,b)=>{const x=lastCT(a.id)?.echeance||'0',y=lastCT(b.id)?.echeance||'0';return x.localeCompare(y)});
+  return head('Contrôles techniques',`Échéances, contre-visites et défauts à corriger · alerte ${L()} jours avant`,nb('controles','Nouveau contrôle'))+
+  (cs.length?`<div class="grid2" style="margin-top:0">${cs.map(c=>{const ct=lastCT(c.id),od=openDefs(c.id),all=S.controles.filter(x=>x.camion===c.id).sort((a,b)=>b.date.localeCompare(a.date));
+    return `<section class="card ctc"><div class="row"><h3>${esc(c.immat)}</h3><span class="small">${esc([c.marque,c.modele].filter(Boolean).join(' '))}</span><span class="sp"></span><button class="btn sm" data-new="controles" data-cam="${esc(c.id)}">+ CT</button></div>
+    ${ct?`<p style="margin:8px 0">Dernier : ${esc(fd(ct.date))} · <span class="chip ${ct.resultat==='Favorable'?'ok':'bad'}">${esc(ct.resultat)}</span><br>${ct.resultat==='Favorable'?'Prochain contrôle':'Contre-visite avant le'} : ${dueChip(ct.echeance,L())}</p>`:'<p class="warn-t">Aucun contrôle enregistré.</p>'}
+    ${od.length?`<b>Défauts à corriger (${od.length})</b>`:''}<ul class="dl">${all.flatMap(x=>(x.defauts||[]).map((d,i)=>({...d,i,ct:x.id}))).filter(d=>!d.ok).map(d=>`<li><input type="checkbox" data-def="${esc(d.ct)}:${d.i}" aria-label="Marquer corrigé"><span>${esc(d.t)} <span class="chip ${d.g==='Critique'?'bad':d.g==='Majeure'?'warn':''}">${esc(d.g)}</span></span></li>`).join('')}</ul>
+    ${all.length?`<details style="margin-top:8px"><summary class="small">Historique (${all.length})</summary><ul class="dl">${all.map(x=>`<li class="click" data-edit="controles:${esc(x.id)}" style="cursor:pointer"><span>${esc(fd(x.date))} · ${esc(x.nature||'')} · ${esc(x.resultat)}${x.centre?' · '+esc(x.centre):''}${(x.defauts||[]).length?` · ${(x.defauts||[]).filter(d=>d.ok).length}/${x.defauts.length} défauts corrigés`:''}</span></li>`).join('')}</ul></details>`:''}</section>`}).join('')}</div>`:'<p class="empty">Ajoutez d’abord vos camions dans l’onglet Camions.</p>')};
+
+V.heures=()=>{const days=[...Array(7)].map((_,i)=>addDays(wk,i)),we=days[6],mo=wk.slice(0,7),R=S.heures.filter(h=>h.date>=wk&&h.date<=we),
+  ids=[...new Set([...activeCh().map(c=>c.id),...R.map(h=>h.chauffeur)])],sup=(+CFG.seuilSup||35)*60,max=(+CFG.maxHebdo||48)*60;
+  const rows=ids.map(id=>{const hs=R.filter(h=>h.chauffeur===id),per=days.map(d=>hs.filter(h=>h.date===d)),tot=hs.reduce((s,h)=>s+mins(h),0),cond=hs.reduce((s,h)=>s+(+h.conduite||0),0),
+    month=S.heures.filter(h=>h.chauffeur===id&&h.date.slice(0,7)===mo).reduce((s,h)=>s+mins(h),0);
+    return {id,per,tot,cond,month,csv:[chN(id),...per.map(p=>(p.reduce((s,h)=>s+mins(h),0)/60).toFixed(2).replace('.',',')),(tot/60).toFixed(2).replace('.',','),(Math.max(0,tot-sup)/60).toFixed(2).replace('.',','),String(cond).replace('.',',')].join(';')}});
+  V._csv=['Chauffeur;'+days.map(d=>d).join(';')+';Total (h);Heures sup (h);Conduite (h)',...rows.map(r=>r.csv)].join('\n');
+  return head('Heures de travail',`Semaine du ${fd(wk)} au ${fd(we)}`,`<div class="seg"><button data-wk="-1" aria-label="Semaine précédente">‹</button><button data-wk="0">Cette semaine</button><button data-wk="1" aria-label="Semaine suivante">›</button></div><button class="btn" id="csv">Copier (CSV)</button>`+nb('heures','Saisir'))+
+  `<div class="tw scroll"><table class="week"><thead><tr><th>Chauffeur</th>${days.map(d=>`<th>${esc(parse(d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}))}</th>`).join('')}<th>Total</th><th>Heures sup</th><th>Conduite</th><th>Mois</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td><b>${esc(chN(r.id))}</b></td>${r.per.map((p,i)=>{const m=p.reduce((s,h)=>s+mins(h),0),c=p.reduce((s,h)=>s+(+h.conduite||0),0),ab=absentsOn(days[i]).find(x=>x.chauffeur===r.id);return `<td class="${c>10||m>12*60?'bad':c>9?'warn':''}">${p.length?`<button class="btn sm" style="min-height:32px;padding:2px 8px" data-edit="heures:${esc(p[0].id)}">${hm(m)}</button>${c?`<br><span class="small">${esc(String(c).replace('.',','))} h cond.</span>`:''}`:ab?`<span class="small">${esc(ab.type)}</span>`:`<button class="btn sm" style="min-height:32px;padding:2px 8px;color:var(--mute)" data-add-h="${esc(r.id)}|${days[i]}" aria-label="Saisir">+</button>`}</td>`}).join('')}<td class="${r.tot>max?'bad':''}"><b>${hm(r.tot)}</b></td><td>${r.tot>sup?`<b class="warn-t">${hm(r.tot-sup)}</b>`:'—'}</td><td class="${r.cond>56?'bad':''}">${r.cond?esc(String(Math.round(r.cond*100)/100).replace('.',','))+' h':'—'}</td><td>${hm(r.month)}</td></tr>`).join(''):`<tr><td colspan="12" class="empty">Ajoutez des chauffeurs pour saisir leurs heures.</td></tr>`}</tbody></table></div>
+  <p class="legend">Temps de service = fin − prise de service − pauses (service de nuit pris en compte). Heures sup au-delà de ${esc(CFG.seuilSup)} h/semaine, plafond d’alerte ${esc(CFG.maxHebdo)} h (modifiables dans Réglages). En rouge : plus de 10 h de conduite ou 12 h de service dans la journée, plus de 56 h de conduite dans la semaine. Orange : plus de 9 h de conduite (autorisé jusqu’à 10 h deux fois par semaine). Ces calculs ne remplacent pas les relevés du chronotachygraphe.</p>
+  ${R.length>0?`<h2 style="margin-top:24px">Détail des saisies</h2><div class="tw"><table class="stack"><thead><tr><th>Date</th><th>Chauffeur</th><th>Horaires</th><th class="r">Pauses</th><th class="r">Service</th><th class="r">Conduite</th><th>Notes</th></tr></thead><tbody>${[...R].sort((a,b)=>a.date.localeCompare(b.date)||chN(a.chauffeur).localeCompare(chN(b.chauffeur))).map(h=>`<tr class="click" data-edit="heures:${esc(h.id)}"><td>${esc(fd(h.date))}</td><td>${esc(chN(h.chauffeur))}</td><td>${esc(h.debut)} – ${esc(h.fin)}</td><td class="r">${esc(h.pause||0)} min</td><td class="r"><b>${hm(mins(h))}</b></td><td class="r">${h.conduite!==''&&h.conduite!=null?esc(String(h.conduite).replace('.',','))+' h':'—'}</td><td>${esc(h.notes||'')}</td></tr>`).join('')}</tbody></table></div>`:''}`};
+
+V.conges=()=>{const r=S.conges.filter(c=>cgF==='Tous'||st(c)===cgF).sort((a,b)=>String(a.du).localeCompare(b.du)*(cgF==='En attente'?1:-1)),cnt=s=>S.conges.filter(c=>s==='Tous'||st(c)===s).length;
+  return head('Congés et absences','Demandes, validation et planning des absences',nb('conges','Nouvelle demande'))+
+  `<div class="seg" style="margin-bottom:14px">${['En attente','Approuvé','Refusé','Tous'].map(s=>`<button data-cgf="${s}" class="${s===cgF?'on':''}">${s} (${cnt(s)})</button>`).join('')}</div>`+
+  (r.length?`<div class="tw"><table class="stack"><thead><tr><th>Chauffeur</th><th>Type</th><th>Période</th><th class="r">Jours ouvrés</th><th>Statut</th><th>Remarque</th><th></th></tr></thead><tbody>${r.map(c=>{const ov=S.conges.filter(x=>x.id!==c.id&&st(x)==='Approuvé'&&x.du<=c.au&&x.au>=c.du);return `<tr><td><b>${esc(chN(c.chauffeur))}</b></td><td>${esc(c.type)}</td><td>${esc(fd(c.du))} → ${esc(fd(c.au))}</td><td class="r">${ouvres(c.du,c.au)}</td><td><span class="chip ${st(c)==='Approuvé'?'ok':st(c)==='Refusé'?'bad':'warn'}">${esc(st(c))}</span></td><td>${esc(c.motif||'')}${ov.length?`<br><span class="warn-t">Déjà absent${ov.length>1?'s':''} sur la période : ${esc(ov.map(x=>chN(x.chauffeur)).join(', '))}</span>`:''}</td><td><div class="row">${st(c)==='En attente'?`<button class="btn sm pri" data-cg="${esc(c.id)}|Approuvé">Approuver</button><button class="btn sm" data-cg="${esc(c.id)}|Refusé">Refuser</button>`:''}<button class="btn sm" data-edit="conges:${esc(c.id)}">Modifier</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Aucune demande dans cette liste.</p>')};
+
+let fMo=today().slice(0,7);
+const moLab=m=>parse(m+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+V.carburant=()=>{const R=S.carburant.filter(x=>String(x.date).slice(0,7)===fMo).sort((a,b)=>String(b.date).localeCompare(a.date)||b.km-a.km),lt=sum(R,'litres'),mt=sum(R,'montant'),pr=R.filter(x=>+x.montant>0),pl=sum(pr,'litres')?sum(pr,'montant')/sum(pr,'litres'):0;
+  return head('Carburant',`Pleins de ${moLab(fMo)} · consommation calculée sur tous les pleins`,`<div class="seg"><button data-mo="-1" aria-label="Mois précédent">‹</button><button data-mo="0">Ce mois</button><button data-mo="1" aria-label="Mois suivant">›</button></div>`+nb('carburant','Plein'))+
+  `<div class="kpis"><div class="kpi hl"><div class="num">${num(lt)}</div><span>litres de gazole</span></div><div class="kpi"><div class="num">${esc(Math.round(mt).toLocaleString('fr-FR'))} €</div><span>dépensés ce mois</span></div><div class="kpi"><div class="num">${pl?esc(pl.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})):'—'}</div><span>€ par litre en moyenne</span></div><div class="kpi"><div class="num">${num(sum(R,'adblue'))}</div><span>litres d’AdBlue</span></div></div>
+  <h2 style="margin-top:22px">Par camion</h2><div class="tw"><table class="stack"><thead><tr><th>Camion</th><th class="r">Pleins du mois</th><th class="r">Litres</th><th class="r">Montant</th><th class="r">Consommation moyenne</th></tr></thead><tbody>${S.camions.map(c=>{const r=R.filter(x=>x.camion===c.id),k=conso(c.id);return `<tr><td><b class="im">${esc(c.immat)}</b></td><td class="r">${r.length}</td><td class="r">${num(sum(r,'litres'))} L</td><td class="r">${esc(eur(sum(r,'montant')))}</td><td class="r">${k?`<b>${esc(k.toLocaleString('fr-FR',{maximumFractionDigits:1}))} L/100 km</b>`:'<span class="small">2 pleins minimum</span>'}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Aucun camion.</td></tr>'}</tbody></table></div>
+  <h2 style="margin-top:22px">Détail des pleins</h2>${R.length?`<div class="tw"><table class="stack"><thead><tr><th>Date</th><th>Camion</th><th>Chauffeur</th><th class="r">Km</th><th class="r">Litres</th><th class="r">Montant</th><th class="r">€/L</th><th>Station</th></tr></thead><tbody>${R.map(x=>`<tr class="click" data-edit="carburant:${esc(x.id)}"><td>${esc(fd(x.date))}</td><td><b>${esc(camN(x.camion))}</b></td><td>${x.chauffeur?esc(chN(x.chauffeur)):'—'}</td><td class="r">${num(x.km)}</td><td class="r">${num(x.litres,2)} L${+x.adblue?`<br><span class="small">+ ${num(x.adblue,1)} L AdBlue</span>`:''}</td><td class="r">${x.montant!==''&&x.montant!=null?esc(eur(x.montant)):'—'}</td><td class="r">${+x.montant&&+x.litres?esc((x.montant/x.litres).toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})):'—'}</td><td>${esc(x.station||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucun plein enregistré ce mois-ci.</p>'}`};
+
+V.entretien=()=>{const y=today().slice(0,4),t=today(),aK=+CFG.alerteKm||3000;
+  const kmChip=(c,e)=>{if(!e.prochainKm)return '';if(c.km===''||c.km==null)return `<span class="chip">à ${esc(num(e.prochainKm))} km</span>`;const r=e.prochainKm-c.km;return `<span class="chip ${r<=0?'bad':r<=aK?'warn':'ok'}">${r<=0?`dépassée de ${esc(num(-r))} km`:`dans ${esc(num(r))} km`}</span>`};
+  const H=[...S.entretien].sort((a,b)=>String(b.date).localeCompare(a.date));
+  return head('Entretien et vidanges',`Coûts ${y} : ${esc(eur(sum(S.entretien.filter(e=>String(e.date).startsWith(y)),'cout')))} · alerte à ${esc(num(aK))} km ou ${L()} jours de l’échéance`,nb('entretien','Intervention'))+
+  (S.camions.length?`<div class="grid2" style="margin-top:0">${S.camions.map(c=>{const v=lastEnt(c.id,'Vidange'),nd=nextDue(c.id),co=sum(S.entretien.filter(e=>e.camion===c.id&&String(e.date).startsWith(y)),'cout');
+    return `<section class="card ctc"><div class="row"><h3>${esc(c.immat)}</h3><span class="small">${c.km!==''&&c.km!=null?esc(num(c.km))+' km':''}</span><span class="sp"></span><button class="btn sm" data-new="entretien" data-cam="${esc(c.id)}">+ Intervention</button></div>
+    <p style="margin:8px 0">Dernière vidange : ${v?`${esc(fd(v.date))}${v.km?' à '+esc(num(v.km))+' km':''}`:'<span class="warn-t">non enregistrée</span>'}<br><span class="small">Coût d’entretien ${y} : ${esc(eur(co))}</span></p>
+    ${nd.length?`<ul class="dl">${nd.map(e=>`<li><span><b>${esc(e.type)}</b> ${kmChip(c,e)} ${e.prochaineDate?dueChip(e.prochaineDate,L()):''}</span></li>`).join('')}</ul>`:'<p class="small">Aucune échéance programmée.</p>'}</section>`}).join('')}</div>`:'<p class="empty">Ajoutez d’abord vos camions.</p>')+
+  `<h2 style="margin-top:22px">Historique des interventions</h2>${H.length?`<div class="tw"><table class="stack"><thead><tr><th>Date</th><th>Camion</th><th>Type</th><th class="r">Km</th><th>Garage</th><th class="r">Coût</th><th>Travaux</th></tr></thead><tbody>${H.map(e=>`<tr class="click" data-edit="entretien:${esc(e.id)}"><td>${esc(fd(e.date))}</td><td><b>${esc(camN(e.camion))}</b></td><td>${esc(e.type)}</td><td class="r">${e.km?esc(num(e.km)):'—'}</td><td>${esc(e.garage||'—')}</td><td class="r">${e.cout!==''&&e.cout!=null?esc(eur(e.cout)):'—'}</td><td>${esc(e.description||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune intervention enregistrée.</p>'}`};
+
+V.moi=()=>{
+  
+  const p=myCh();
+  if(!p)return head('Espace chauffeur','')+'<p class="card">Votre compte est validé mais pas encore relié à votre fiche chauffeur. Prévenez votre responsable : il le fait en un clic dans l’onglet Comptes.</p>';
+  const s=openSD(p.id),w=monday(today()),days=[...Array(7)].map((_,i)=>addDays(w,i)),hs=S.heures.filter(h=>h.chauffeur===p.id&&h.date>=w&&h.date<=days[6]),tot=hs.reduce((a,h)=>a+mins(h),0),
+    mine=S.conges.filter(c=>c.chauffeur===p.id).sort((a,b)=>String(b.du).localeCompare(a.du)),pf=S.carburant.filter(x=>x.chauffeur===p.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,5);
+  const since=VU?.at||new Date(Date.now()-7*864e5).toISOString(),nv=mine.map(c=>({c,d:S.decisions.find(x=>x.id===c.id)})).filter(x=>x.d&&x.d.at&&x.d.at>since&&x.d.statut!=='En attente');
+  const ban=nv.length?`<section class="card" style="border:2px solid var(--y);margin-bottom:16px"><h2>🔔 Nouvelle${nv.length>1?'s':''} réponse${nv.length>1?'s':''} à vos demandes</h2>${nv.map(({c,d})=>`<div class="al" style="cursor:default"><i class="dot ${d.statut==='Approuvé'?'':'l3'}" style="${d.statut==='Approuvé'?'background:var(--ok)':''}"></i><div>${esc(c.type)} du ${esc(fd(c.du))} au ${esc(fd(c.au))} : <b class="${d.statut==='Approuvé'?'':'bad-t'}" style="${d.statut==='Approuvé'?'color:var(--ok)':''}">${d.statut==='Approuvé'?'approuvé':'refusé'}</b>${d.commentaire?`<br><span class="small">« ${esc(d.commentaire)} »</span>`:''}</div></div>`).join('')}<div class="acts"><button class="btn pri" id="vu">J’ai vu</button></div></section>`:'';
+  return ban+head(`Bonjour ${esc(p.prenom)}`,new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),`<button class="btn" data-mynew="conges">Demander un congé</button><button class="btn" data-mynew="carburant">Déclarer un plein</button>`)+
+  `<div class="grid2" style="margin-top:0"><section class="card"><h2>Mon camion</h2>${s?`<p class="num" style="font-size:38px;font-weight:700;margin:0">${esc(camN(s.camion))}</p><p class="small" style="margin:4px 0 10px">Depuis ${esc(fdt(s.depart))}${s.destination?' · '+esc(s.destination):''}</p><button class="btn pri" data-retour="${esc(s.id)}">Je rends le camion</button>`:'<p class="empty">Aucun camion en ce moment.</p><button class="btn pri" data-mynew="affectations">J’ai pris un camion</button>'}
+  ${(()=>{const ms=S.affectations.filter(a=>a.chauffeur===p.id&&a.retour).sort((a,b)=>String(b.depart).localeCompare(a.depart)).slice(0,5);return ms.length?`<h3 style="margin:16px 0 4px;font-size:19px">Mes dernières sorties</h3>${ms.map(a=>`<div class="row small" style="padding:3px 0"><span><b>${esc(camN(a.camion))}</b> · ${esc(fdt(a.depart))} → ${esc(fdt(a.retour))}</span></div>`).join('')}`:''})()}</section>
+  <section class="card"><h2>Mes heures cette semaine</h2><p class="num" style="font-size:38px;font-weight:700;margin:0">${hm(tot)}</p>${days.map(d=>{const m=hs.filter(h=>h.date===d).reduce((a,h)=>a+mins(h),0);return m?`<div class="row small"><span>${esc(parse(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'}))}</span><span class="sp"></span><b>${hm(m)}</b></div>`:''}).join('')}<p class="small">Heures saisies par votre responsable.</p></section>
+  <section class="card"><h2>Mes demandes de congé</h2>${mine.length?mine.map(c=>`<div class="al" style="cursor:default"><i class="dot ${st(c)==='Refusé'?'l3':st(c)==='Approuvé'?'':'l1'}"></i><div style="flex:1">${esc(c.type)} · ${esc(fd(c.du))} → ${esc(fd(c.au))} <span class="small">(${ouvres(c.du,c.au)} j ouvrés)</span><br><span class="chip ${st(c)==='Approuvé'?'ok':st(c)==='Refusé'?'bad':'warn'}">${esc(st(c))}</span>${S.decisions.find(d=>d.id===c.id)?.commentaire?`<br><span class="small">« ${esc(S.decisions.find(d=>d.id===c.id).commentaire)} »</span>`:''}</div>${st(c)==='En attente'?`<button class="btn sm" data-cancel="${esc(c.id)}">Annuler</button>`:''}</div>`).join(''):'<p class="empty">Aucune demande pour le moment.</p>'}</section>
+  <section class="card"><h2>Mes documents</h2>${[['Permis',p.permisExp],['Carte conducteur',p.carteExp],['FCO',p.fcoExp],['Visite médicale',p.medExp]].map(([l,d])=>`<div class="row" style="padding:6px 0"><span>${l}</span><span class="sp"></span>${dueChip(d,L())}</div>`).join('')}
+  ${pf.length?`<h2 style="margin-top:16px">Mes derniers pleins</h2>${pf.map(x=>`<div class="row small" style="padding:3px 0"><span>${esc(fd(x.date))} · ${esc(camN(x.camion))}</span><span class="sp"></span><b>${num(x.litres,2)} L</b></div>`).join('')}`:''}</section></div>`};
+
+V.comptes=()=>{const ord={attente:0,chauffeur:1,responsable:2,bloque:3},P=[...PROF].sort((a,b)=>ord[a.role]-ord[b.role]||String(a.nom).localeCompare(b.nom));
+  const opts=(sel)=>`<option value="">— Fiche chauffeur —</option>${S.chauffeurs.filter(c=>c.actif!=='Inactif'||c.id===sel).map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.prenom+' '+c.nom)}${linkOf(c.id)&&c.id!==sel?' (déjà relié)':''}</option>`).join('')}`;
+  return head('Comptes',`Adresse à donner à vos chauffeurs : ${esc(location.origin)}`)+
+  (P.length?`<div class="tw"><table class="stack"><thead><tr><th>Personne</th><th>Statut</th><th>Rôle</th><th>Fiche chauffeur</th><th></th></tr></thead><tbody>${P.map(x=>{const self=x.id===me.id;return `<tr><td><b>${esc(x.nom||'(sans nom)')}</b><br><span class="small">${esc(x.email||'')}</span></td><td><span class="chip ${x.role==='attente'?'warn':x.role==='bloque'?'bad':'ok'}">${esc(roleLab[x.role]||x.role)}</span></td>
+    <td>${self?'Vous (responsable)':`<select id="ro-${esc(x.id)}" aria-label="Rôle" style="min-width:150px"><option value="chauffeur"${x.role!=='responsable'?' selected':''}>Chauffeur</option><option value="responsable"${x.role==='responsable'?' selected':''}>Responsable</option></select>`}</td>
+    <td>${self?'':`<select id="rc-${esc(x.id)}" aria-label="Fiche chauffeur" style="min-width:180px">${opts(x.chauffeur)}</select>`}</td>
+    <td>${self?'':`<div class="row"><button class="btn sm pri" data-acc="${esc(x.id)}|save">${x.role==='attente'||x.role==='bloque'?'Valider':'Enregistrer'}</button>${x.role!=='bloque'?`<button class="btn sm danger" data-acc="${esc(x.id)}|block">${x.role==='attente'?'Refuser':'Retirer l’accès'}</button>`:''}</div>`}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Aucun compte.</p>')+
+  `<p class="legend">Un chauffeur crée son compte sur la page de connexion (« Créer mon compte »). Il apparaît ici « En attente » : choisissez sa fiche puis Valider. Un responsable a accès à toute l’application. Mot de passe oublié : retirez l’accès, supprimez l’utilisateur dans Supabase (Authentication, Users), puis le chauffeur recrée son compte.</p>`};
+
+V.parking=()=>{const n=Math.max(1,Math.min(300,+CFG.places||20)),pl=[...Array(n)].map((_,i)=>'P'+(i+1)),norm=s=>String(s||'').trim().toUpperCase(),
+  sans=S.camions.filter(c=>!pl.includes(norm(c.place))),au=S.camions.filter(c=>pl.includes(norm(c.place))&&!openS(c.id)).length;
+  return head('Parking',`${n} places · ${au} camion${au>1?'s':''} stationné${au>1?'s':''} · ${n-S.camions.filter(c=>pl.includes(norm(c.place))).length} place(s) libre(s)`,'')+
+  `<div class="lot">${pl.map(p=>{const cs=S.camions.filter(c=>norm(c.place)===p),c=cs[0];if(!c)return `<button class="place free" data-place="${p}"><b>${p}</b><span class="im">Libre</span></button>`;const s=openS(c.id);
+    return `<button class="place${s?' out':''}" data-place="${p}"><b>${p}${cs.length>1?' ⚠ '+cs.length+' camions':''}</b><span class="im">${esc(c.immat)}</span><small>${s?'En route · '+esc(chN(s.chauffeur)):esc(etat(c))}</small></button>`}).join('')}</div>
+  ${sans.length?`<h2 style="margin-top:22px">Sans place attribuée</h2><div class="row">${sans.map(c=>`<button class="btn" data-edit="camions:${esc(c.id)}">${esc(c.immat)}${openS(c.id)?' · en route':''}</button>`).join('')}</div>`:''}
+  <p class="legend">Touchez une place pour y garer un camion ou la libérer. Une place reste réservée au camion pendant qu’il est sur la route.</p>`};
+
+V.reglages=()=>head('Réglages','')+`<form id="cfg" class="card fgrid" style="max-width:720px">
+  <label class="fld wide" for="c1"><span>Nom de l’entreprise</span><input id="c1" value="${esc(CFG.societe)}"></label>
+  <label class="fld" for="c2"><span>Nombre de places de parking</span><input id="c2" type="number" min="1" max="300" value="${esc(CFG.places)}"></label>
+  <label class="fld" for="c3"><span>Alerte avant échéance (jours)</span><input id="c3" type="number" min="1" value="${esc(CFG.alerte)}"></label>
+  <label class="fld" for="c4"><span>Heures sup au-delà de (h/semaine)</span><input id="c4" type="number" step="any" value="${esc(CFG.seuilSup)}"></label>
+  <label class="fld" for="c5"><span>Plafond hebdomadaire d’alerte (h)</span><input id="c5" type="number" step="any" value="${esc(CFG.maxHebdo)}"></label>
+  <label class="fld" for="c6"><span>Vidange tous les (km)</span><input id="c6" type="number" value="${esc(CFG.vidKm)}"></label>
+  <label class="fld" for="c7"><span>Vidange au plus tard tous les (mois)</span><input id="c7" type="number" value="${esc(CFG.vidMois)}"></label>
+  <label class="fld wide" for="c9" style="display:flex;gap:10px;align-items:center"><input id="c9" type="checkbox" style="width:22px;min-height:22px"${CFG.mail===false?'':' checked'}><span style="margin:0">Proposer d’envoyer un e-mail au chauffeur quand je réponds à une demande de congé</span></label>
+  <label class="fld" for="c8"><span>Alerte entretien avant échéance (km)</span><input id="c8" type="number" value="${esc(CFG.alerteKm)}"></label>
+  <div class="acts wide"><span class="sp"></span><button class="btn pri">Enregistrer</button></div></form>
+  <section class="card" style="max-width:720px;margin-top:16px"><h2>Comptes des chauffeurs</h2><p style="margin-top:0">Donnez l’adresse de ce site à vos chauffeurs : <b>${esc(location.origin)}</b>. Chacun crée son compte avec son e-mail et un mot de passe. Vous validez ensuite chaque compte dans l’onglet <b>Comptes</b> et vous le reliez à la bonne fiche chauffeur. Tant qu’il n’est pas validé, un compte ne voit rien.</p></section>
+  <section class="card" style="max-width:720px;margin-top:16px"><h2>Données</h2><p class="small">Vos données sont enregistrées dans votre base Supabase. Téléchargez une sauvegarde de temps en temps et gardez-la en lieu sûr. Pour récupérer les données de l’ancienne version : dans l’ancienne application, Réglages, puis Copier une sauvegarde, puis collez-la ici avec Importer.</p>
+  <div class="row"><button class="btn" id="bak">Télécharger une sauvegarde</button><button class="btn" id="imp">Importer une sauvegarde</button>${COLS.some(c=>S[c].some(x=>x.demo))?'<button class="btn danger" id="demo">Supprimer les données d’exemple</button>':''}</div></section>`;
+
+/* ---------- render ---------- */
+function render(){if(!me.admin)view='moi';else if(view==='moi')view='accueil';const pend=S.conges.filter(x=>st(x)==='En attente').length;
+  $('#tabs').innerHTML=(me.admin?TABS:TABS_D).map(([k,l])=>`<a href="#${k}" class="${k===view?'on':''}"${k===view?' aria-current="page"':''}>${l}${k==='conges'&&pend?`<span class="n">${pend}</span>`:''}${k==='comptes'&&PROF.some(x=>x.role==='attente')?`<span class="n">${PROF.filter(x=>x.role==='attente').length}</span>`:''}</a>`).join('');
+  $('#coName').textContent=CFG.societe||'Ma flotte';
+  const f=document.activeElement?.id;
+  $('#main').innerHTML=(V[view]||V.accueil)();
+  if(f==='q'){const q=$('#q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}}
+const LISTS={camions:L_camions,chauffeurs:L_chauffeurs,sorties:L_sorties};
+function go(v){if(!V[v]||v.startsWith('_'))v='accueil';view=v;Q='';if(location.hash.slice(1)!==v)location.hash=v;render();scrollTo(0,0)}
+addEventListener('hashchange',()=>{const v=location.hash.slice(1)||'accueil';if(v!==view)go(v)});
+
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='q'){Q=t.value;const el=$('#list');if(el&&LISTS[view])el.innerHTML=LISTS[view]()}
+  if(t.dataset.di!=null){const d=defs[+t.dataset.di];if(d)d[t.dataset.dk]=t.type==='checkbox'?t.checked:t.value}});
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='fc'||t.id==='fp'){sF[t.id==='fc'?'c':'p']=t.value;$('#list').innerHTML=L_sorties()}
+  if(t.dataset.di!=null&&t.type!=='text'){const d=defs[+t.dataset.di];if(d)d[t.dataset.dk]=t.type==='checkbox'?t.checked:t.value}
+  if(t.dataset.def){const[id,i]=t.dataset.def.split(':'),c=S.controles.find(x=>x.id===id);if(c){const ds=(c.defauts||[]).map(d=>({...d}));ds[+i].ok=true;if(await save('controles',{...c,defauts:ds}))toast('Défaut marqué corrigé')}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)close();if(e.key==='Enter'&&e.target.matches('.al'))e.target.click()});
+document.addEventListener('submit',async e=>{if(e.target.id==='cfg'){e.preventDefault();saveCfg({societe:$('#c1').value.trim(),places:Math.max(1,Math.min(300,+$('#c2').value||20)),alerte:+$('#c3').value||30,seuilSup:+$('#c4').value||35,maxHebdo:+$('#c5').value||48,vidKm:+$('#c6').value||60000,vidMois:+$('#c7').value||12,alerteKm:+$('#c8').value||3000,mail:$('#c9').checked})}});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-go],[data-new],[data-edit],[data-retour],[data-close],[data-adddef],[data-rmdef],[data-wk],[data-mo],[data-mynew],[data-cancel],[data-acc],[data-cgf],[data-cg],[data-place],[data-add-h],[data-pick],#csv,#bak,#demo,#vu,#imp,#out');
+  if(e.target===$('#modal')){close();return}
+  if(!t)return;const d=t.dataset;
+  if(d.close!=null)return close();
+  if(d.go)return go(d.go);
+  if(d.new){if(d.new==='affectations'&&(!S.camions.length||!activeCh().length))return toast('Ajoutez d’abord des camions et des chauffeurs');
+    const pre={affectations:{depart:nowL()},controles:{date:today(),camion:d.cam||''},entretien:{date:today(),camion:d.cam||'',type:'Vidange',km:cam(d.cam)?.km??''},carburant:{date:today()},heures:{date:today(),debut:'06:00',fin:'',pause:45},conges:{du:today(),au:today(),statut:'En attente'},chauffeurs:{actif:'Actif'},camions:{statut:'Disponible'}}[d.new]||{};return openForm(d.new,null,pre)}
+  if(d.edit){e.stopPropagation();const[c,id]=d.edit.split(':'),it=S[c].find(x=>x.id===id);if(it)openForm(c,it);return}
+  if(d.retour){e.stopPropagation();return retourForm(d.retour)}
+  if(d.adddef!=null){defs.push({t:'',g:'Mineure',ok:false});renderDefs();$('#defs input[type=text]:last-of-type')?.focus();return}
+  if(d.rmdef!=null){defs.splice(+d.rmdef,1);renderDefs();return}
+  if(d.mo!=null){fMo=d.mo==='0'?today().slice(0,7):addMonths(fMo+'-01',+d.mo).slice(0,7);return render()}
+  if(d.mynew){const p=myCh();if(!p)return;if(d.mynew==='conges')return openForm('conges',null,{chauffeur:p.id,du:today(),au:today()},['chauffeur','statut']);const s=openSD(p.id);if(d.mynew==='affectations'){if(s)return toast('Rendez d’abord le camion '+camN(s.camion));return openForm('affectations',null,{chauffeur:p.id,depart:nowL()},['chauffeur'])}return openForm('carburant',null,{chauffeur:p.id,camion:s?.camion||'',date:today()},['chauffeur'])}
+  if(d.cancel){if(!t.dataset.c){t.dataset.c=1;t.textContent='Confirmer';return}const c=S.conges.find(x=>x.id===d.cancel),p=myCh();if(c&&p&&c.chauffeur===p.id&&st(c)==='En attente')remove('conges',c.id);return}
+  if(d.wk!=null){wk=d.wk==='0'?monday(today()):addDays(wk,7*+d.wk);return render()}
+  if(d.cgf){cgF=d.cgf;return render()}
+  if(d.cg){const[id,s]=d.cg.split('|'),c=S.conges.find(x=>x.id===id);if(c){if(s==='Refusé')refuseForm(c);else await decide(c,s)}return}
+  if(d.addH){const[c,dt]=d.addH.split('|');return openForm('heures',null,{chauffeur:c,date:dt,debut:'06:00',pause:45})}
+  if(d.place){const p=d.place,cur=S.camions.filter(c=>String(c.place||'').trim().toUpperCase()===p);
+    modal(`<h2>Place ${p}</h2>${cur.length?`<p>Occupée par <b>${esc(cur.map(c=>c.immat).join(', '))}</b></p><div class="row" style="margin-bottom:14px">${cur.map(c=>`<button class="btn danger" data-pick="${esc(c.id)}|">Libérer (${esc(c.immat)})</button>`).join('')}</div>`:''}<p class="small">Garer un camion sur cette place :</p><div class="row">${S.camions.filter(c=>!cur.includes(c)).map(c=>`<button class="btn" data-pick="${esc(c.id)}|${p}">${esc(c.immat)}${c.place?` <span class="small">(${esc(c.place)})</span>`:''}</button>`).join('')||'<p class="empty">Aucun autre camion.</p>'}</div><div class="acts"><span class="sp"></span><button class="btn" data-close>Fermer</button></div>`);return}
+  if(d.pick!=null){const[id,p]=d.pick.split('|'),c=cam(id);if(c&&await save('camions',{...c,place:p})){close();toast(p?`${c.immat} garé en ${p}`:'Place libérée')}return}
+  if(t.id==='csv'||t.id==='bak'){const csv=t.id==='csv',txt=csv?'﻿'+V._csv:JSON.stringify({config:CFG,...S},null,1);try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:csv?'text/csv;charset=utf-8':'application/json'}));a.download=csv?`heures-semaine-${wk}.csv`:`sauvegarde-flotte-${today()}.json`;document.body.appendChild(a);a.click();a.remove();toast('Fichier téléchargé')}catch{modal(`<h2>Copier</h2><textarea style="min-height:240px" readonly>${esc(txt)}</textarea><div class="acts"><span class="sp"></span><button class="btn" data-close>Fermer</button></div>`)}return}
+  if(t.id==='vu'){if(!me.id)return;await save('vu',{id:me.id,at:new Date().toISOString()});return}
+  if(t.id==='out'){await sb.auth.signOut();location.hash='';location.reload();return}
+  if(t.id==='imp'){modal(`<h2>Importer une sauvegarde</h2><p class="small">Collez le contenu de la sauvegarde (texte commençant par {). Les éléments existants avec le même identifiant sont remplacés.</p><form id="impf"><label class="fld" for="ij"><span>Sauvegarde</span><textarea id="ij" style="min-height:200px"></textarea></label><label class="fld" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input id="idemo" type="checkbox" style="width:22px;min-height:22px"><span style="margin:0">Ne pas importer les données d’exemple</span></label><p class="err" id="ferr"></p><div class="acts"><span class="sp"></span><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Importer</button></div></form>`);
+    $('#impf').addEventListener('submit',async ev=>{ev.preventDefault();let j;try{j=JSON.parse($('#ij').value)}catch{return $('#ferr').textContent='Ce texte n’est pas une sauvegarde valide.'}
+      const nod=$('#idemo').checked,rows=[];for(const c of COLS)for(const x of (Array.isArray(j[c])?j[c]:[])){if(!x||!x.id||(nod&&x.demo))continue;const{id,...data}=x;rows.push({col:c,id:String(id),data,maj:new Date().toISOString()})}
+      if(j.config&&typeof j.config==='object')rows.push({col:'config',id:'app',data:j.config,maj:new Date().toISOString()});
+      if(!rows.length)return $('#ferr').textContent='Rien à importer.';
+      $('#ferr').textContent='Import en cours…';for(let i=0;i<rows.length;i+=400){const r=await sb.from('docs').upsert(rows.slice(i,i+400));if(r.error)return $('#ferr').textContent=errMsg(r.error)}
+      close();toast(`${rows.length} éléments importés`);await loadAll()});return}
+  if(d.acc){const[id,act]=d.acc.split('|'),pr=PROF.find(x=>x.id===id);if(!pr)return;let up;
+    if(act==='save'){const r=$('#ro-'+id).value,c=$('#rc-'+id)?.value||null;if(r==='chauffeur'&&!c)return toast('Choisissez la fiche chauffeur à relier');up={role:r,chauffeur:r==='chauffeur'?c:null}}
+    else if(act==='block'){if(!t.dataset.c){t.dataset.c=1;t.textContent='Confirmer';return}up={role:'bloque',chauffeur:null}}
+    const r=await sb.from('profils').update(up).eq('id',id);if(r.error)return toast(errMsg(r.error));Object.assign(pr,up);toast('Compte mis à jour');render();return}
+  if(t.id==='demo'){if(!t.dataset.c){t.dataset.c=1;t.textContent='Confirmer : supprimer les exemples';return}for(const c of COLS)for(const x of S[c].filter(x=>x.demo))await remove(c,x.id);await loadAll();toast('Exemples supprimés');return}
+});
+
+/* ---------- auth & boot ---------- */
+async function loadAll(){const all=[];for(let f=0;;f+=1000){const r=await sb.from('docs').select('col,id,data').order('col').order('id').range(f,f+999);if(r.error)throw r.error;all.push(...r.data);if(r.data.length<1000)break}
+  COLS.forEach(c=>S[c]=[]);all.forEach(x=>apply(x.col,x.id,x.data||{}));
+  if(me.admin){const r=await sb.from('profils').select('*');if(!r.error)PROF=r.data||[]}render()}
+function authView(msg=''){$('#tabs').innerHTML='';$('#out').hidden=true;$('#sync').textContent='';const m=authView.mode||'in';
+  $('#main').innerHTML=`<div style="max-width:440px;margin:4vh auto 0"><h1 style="margin-bottom:6px">${m==='in'?'Connexion':'Créer mon compte'}</h1><p class="lead" style="margin-bottom:18px">${m==='in'?'Responsables et chauffeurs, connectez-vous avec votre e-mail.':'Chauffeur ? Créez votre compte, votre responsable le validera.'}</p>
+  <form id="auth" class="card fgrid" style="grid-template-columns:1fr">${m==='up'?'<label class="fld" for="an"><span>Prénom et nom *</span><input id="an" autocomplete="name" required></label>':''}<label class="fld" for="ae"><span>E-mail *</span><input id="ae" type="email" autocomplete="email" required></label><label class="fld" for="ap"><span>Mot de passe *${m==='up'?' (6 caractères minimum)':''}</span><input id="ap" type="password" autocomplete="${m==='up'?'new-password':'current-password'}" required minlength="6"></label><p class="err" id="ferr">${esc(msg)}</p><button class="btn pri" style="justify-content:center">${m==='in'?'Se connecter':'Créer mon compte'}</button></form>
+  <p style="text-align:center;margin-top:16px"><button class="btn" id="swap" style="white-space:normal;text-align:center">${m==='in'?'Pas encore de compte ? Créer mon compte':'J’ai déjà un compte : me connecter'}</button></p>${m==='in'?'<p class="small" style="text-align:center">Mot de passe oublié ? Demandez à votre responsable.</p>':''}</div>`;
+  $('#swap').onclick=()=>{authView.mode=m==='in'?'up':'in';authView()};
+  $('#auth').addEventListener('submit',async e=>{e.preventDefault();const em=$('#ae').value.trim(),pw=$('#ap').value,b=e.target.querySelector('button');b.disabled=true;$('#ferr').textContent='';
+    const tr=x=>{const s=String(x?.message||x);return /Invalid login/i.test(s)?'E-mail ou mot de passe incorrect.':/already registered|already exists/i.test(s)?'Un compte existe déjà avec cet e-mail : connectez-vous.':/Email not confirmed/i.test(s)?'Adresse e-mail pas encore confirmée.':/not authorized|email_address_not_authorized/i.test(s)?'Inscription bloquée : le responsable doit désactiver « Confirm email » dans Supabase.':/password/i.test(s)?'Mot de passe trop court (6 caractères minimum).':/fetch|network/i.test(s)?'Pas de connexion internet.':s};
+    try{if(m==='up'){const nom=$('#an').value.trim();if(!nom)throw new Error('Indiquez votre prénom et votre nom.');const r=await sb.auth.signUp({email:em,password:pw,options:{data:{nom}}});if(r.error)throw r.error;if(!r.data.session){authView.mode='in';return authView('Compte créé. Confirmez votre adresse e-mail puis connectez-vous.')}}
+      else{const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error}}
+    catch(x){$('#ferr').textContent=tr(x);b.disabled=false}})}
+function waitView(role){$('#tabs').innerHTML='';$('#main').innerHTML=`<div class="card" style="max-width:520px;margin:4vh auto 0"><h1 style="font-size:34px">${role==='bloque'?'Accès retiré':'Compte en attente'}</h1><p>${role==='bloque'?'Votre accès à l’application a été retiré. Contactez votre responsable.':`Bonjour ${esc(me.nom||'')}, votre compte est bien créé. Votre responsable doit maintenant le valider. Revenez sur cette page un peu plus tard.`}</p><button class="btn" onclick="location.reload()">Actualiser</button></div>`}
+let chan=null;
+async function start(session){if(!session){me.id=null;return authView()}
+  if(start.uid===session.user.id)return;start.uid=session.user.id;me.id=session.user.id;me.email=session.user.email;$('#out').hidden=false;$('#sync').textContent='Chargement…';
+  let pr=null;for(let i=0;i<3&&!pr;i++){const r=await sb.from('profils').select('*').eq('id',me.id).maybeSingle();pr=r.data;if(!pr)await new Promise(z=>setTimeout(z,800))}
+  if(!pr){$('#sync').textContent='';return waitView('attente')}
+  me.role=pr.role;me.nom=pr.nom;me.ch=pr.chauffeur;me.admin=pr.role==='responsable';
+  if(!me.admin&&pr.role!=='chauffeur'){$('#sync').textContent='';chan=sb.channel('moi').on('postgres_changes',{event:'UPDATE',schema:'public',table:'profils',filter:'id=eq.'+me.id},()=>location.reload()).subscribe();return waitView(pr.role)}
+  try{await loadAll();$('#sync').textContent='Synchronisé'}catch(e){console.warn(e);$('#sync').textContent='Erreur de chargement'}
+  chan=sb.channel('flotte').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){if(p.old?.col)drop(p.old.col,p.old.id)}else if(p.new)apply(p.new.col,p.new.id,p.new.data||{});later()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'profils'},p=>{if(p.new?.id===me.id&&(p.new.role!==me.role||p.new.chauffeur!==me.ch))return location.reload();if(me.admin){if(p.eventType==='DELETE')PROF=PROF.filter(x=>x.id!==p.old?.id);else if(p.new){const i=PROF.findIndex(x=>x.id===p.new.id);i<0?PROF.push(p.new):PROF[i]=p.new}later()}})
+    .subscribe(s=>{if(s==='SUBSCRIBED')$('#sync').textContent='Synchronisé';else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')$('#sync').textContent='Hors ligne'});
+  addEventListener('online',()=>loadAll().catch(()=>{}));document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll().catch(()=>{})})}
+const C=window.FLOTTE_CONFIG||{};
+if(!window.supabase||!C.url||!C.key||/VOTRE/.test(C.url+C.key)){$('#sync').textContent='';$('#main').innerHTML='<div class="card" style="max-width:560px;margin:4vh auto 0"><h1 style="font-size:32px">Configuration à terminer</h1><p>Le fichier <b>config.js</b> ne contient pas encore l’adresse et la clé de votre base Supabase (ou la page n’a pas pu charger Supabase : vérifiez la connexion internet).</p></div>'}
+else{sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.getSession().then(({data})=>start(data.session));
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){location.reload();return}if(ev==='SIGNED_IN'&&s)setTimeout(()=>start(s),0)})}
+}
+</script>
+</body>
+</html>
